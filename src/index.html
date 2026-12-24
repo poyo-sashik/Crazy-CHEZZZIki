@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <title>Crazy Chezz — Безумные шахматы</title>
+    <style>
+      /* GAME_STYLE */
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <header>
+        <div class="title" id="brand"></div>
+        <div class="flex">
+          <button id="khan" class="btn">Мой класс</button
+          ><button id="rules" class="btn">Справочник</button
+          ><button id="reset" class="btn dark">Новая игра</button>
+        </div>
+      </header>
+      <div class="main" id="chess">
+        <div id="arena">
+          <div id="board" aria-label="Шахматная доска"></div>
+          <div id="effects"></div>
+          <div id="toast" hidden></div>
+        </div>
+        <aside>
+          <div id="turn" aria-live="polite"></div>
+          <div id="forecast" class="card"></div>
+          <div class="card" id="power"></div>
+          <div id="journal">
+            <div class="bar">
+              <div class="tag">Хроника партии</div>
+              <button id="past">Все ходы ↗</button>
+            </div>
+            <div id="entries"></div>
+          </div>
+        </aside>
+      </div>
+      <section class="main" id="sparring" hidden></section>
+    </main>
+    <div id="overlay" hidden>
+      <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading"></div>
+    </div>
+    <script>
+      /* GAME_SCRIPT */
+    </script>
+  </body>
+</html>
