@@ -38,16 +38,12 @@ test('Пешка бьёт назад, не прыгает через фигур�
   assert.equal(game.board[0].kind, 'Q');
 });
 
-test('У каждого игрока есть одно право на замену короля', () => {
+test('Без классов гибель короля сразу начинает дуэль', () => {
   const game = newGame('classic');
+  assert.deepEqual(game.doubles, [false, false]);
   game.items[0] = 'bomb';
   applyAction(game, { ability: 'bomb', to: 4 });
-  assert.deepEqual(game.doubles, [true, false]);
-  assert.equal(piecesOf(game, 1, 'K').length, 1);
-  assert.equal(game.duel, false);
-  const king = piecesOf(game, 1, 'K')[0];
-  game.event = { type: 'ufo', squares: [king] };
-  endRound(game);
+  assert.equal(game.saved, '');
   assert.equal(game.duel, true);
   assert.deepEqual(game.hp, [3, 2]);
 });

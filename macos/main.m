@@ -1,5 +1,5 @@
 #import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#import "Updates.h"
 
 @interface GameDelegate : NSObject <NSApplicationDelegate>
 @property(nonatomic, strong) NSWindow *window;
@@ -34,8 +34,14 @@
   self.window.releasedWhenClosed = NO;
   self.window.contentMinSize = NSMakeSize(780, 560);
   self.window.title = @"Crazy Chezz";
+  WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+  ChezzUpdates *updates = [ChezzUpdates new];
+  for (NSString *name in @[@"chezzDownload", @"chezzHash"]) {
+    [config.userContentController addScriptMessageHandlerWithReply:updates
+        contentWorld:WKContentWorld.pageWorld name:name];
+  }
   WKWebView *view = [[WKWebView alloc] initWithFrame:rect
-                                      configuration:[WKWebViewConfiguration new]];
+                                      configuration:config];
   view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   self.window.contentView = view;
   [view loadFileURL:gameURL allowingReadAccessToURL:gameURL];

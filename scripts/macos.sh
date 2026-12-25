@@ -17,7 +17,7 @@ cp dist/CrazyChezz.html "$resources/game.html"
 
 xcrun --sdk macosx clang -arch x86_64 -arch arm64 -mmacosx-version-min=11.0 \
   -fobjc-arc -O2 -Wall -framework Cocoa -framework WebKit macos/main.m -o "$bin"
-xcrun lipo -verify_arch x86_64 arm64 "$bin"
+xcrun lipo "$bin" -verify_arch x86_64 arm64
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose "$app"

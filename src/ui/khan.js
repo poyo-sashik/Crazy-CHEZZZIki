@@ -5,22 +5,16 @@ import { $, cells, reduce } from './dom.js';
 import { delay, effect } from './effects.js';
 
 // Выбор жертвы не тратит ход, пока игрок не нажал на фигуру.
-export function renderOpening(ui, myMove, render, showClass) {
-  const button = $('khan'),
+export function renderOpening(ui, myMove, render, showMoves) {
+  const button = $('moveMenu'),
     g = ui.game;
-  button.hidden = !!(
-    g.bout ||
-    g.khan ||
-    g.duel ||
-    g.reply ||
-    g.challenge !== undefined ||
-    g.win !== null
-  );
+  button.hidden = !!(g.bout || g.challenge !== undefined || g.win !== null);
   button.disabled = !myMove();
-  button.textContent = ui.offering || ui.inspect ? 'Отмена' : 'Мой класс';
-  button.setAttribute('aria-pressed', String(ui.offering || ui.inspect));
+  button.textContent = ui.offering || ui.inspect || ui.usingPower ? 'Отмена' : 'Выбрать ход';
+  button.setAttribute('aria-pressed', String(ui.offering || ui.inspect || ui.usingPower));
   button.onclick = () => {
-    if (!ui.offering && !ui.inspect) return showClass();
+    if (!ui.offering && !ui.inspect && !ui.usingPower) return showMoves();
+    ui.usingPower = false;
     ui.offering = ui.inspect = false;
     ui.selected = -1;
     render();
@@ -57,7 +51,7 @@ export function renderHerd(ui, myMove, play, result) {
     (choosing ? 'Дебют Чингисхана' : count + ' из 64 коней') +
     '</h2><p>' +
     (choosing
-      ? 'Наведи на фигуру, чтобы увидеть первый прыжок. Нажми, чтобы выпустить табун.'
+      ? 'Наведи на фигуру, чтобы увидеть первую волну. Нажми на неё, чтобы сменить класс и вызвать табун.'
       : ended
         ? side[g.win] + ' забрали табун. Королей больше нет.'
         : 'Штриховка — следующая волна. Оба короля делают по шагу, потом скачут кони.') +
@@ -66,7 +60,7 @@ export function renderHerd(ui, myMove, play, result) {
   power.className = 'card';
   power.innerHTML =
     '<div class="tag">' +
-    (choosing ? 'Обратной дороги нет' : ended ? 'Итоги' : 'Табун вызвали · ' + side[k.caller]) +
+    (choosing ? 'После выбора фигуры' : ended ? 'Итоги' : 'Табун вызвали · ' + side[k.caller]) +
     '</div><h2>' +
     (choosing ? 'Рискнёшь?' : ended ? 'И-го-го!' : 'Спасай короля') +
     '</h2><p>' +
@@ -86,7 +80,7 @@ export function renderHerd(ui, myMove, play, result) {
     '</button>';
   $('use').disabled = ui.locked || (!ended && !myMove());
   $('use').onclick = () => {
-    if (choosing) return $('khan').click();
+    if (choosing) return $('moveMenu').click();
     if (ended) return result();
     const from = piecesOf(g, g.color, 'K')[0];
     play({ from, to: from });

@@ -27,7 +27,7 @@ function newGame(setup = 'pawns', roles = null) {
     color: 0,
     duel: false,
     win: null,
-    doubles: [true, true],
+    doubles: [false, false],
     log: [],
     events: [],
     deck: [],
@@ -55,32 +55,20 @@ function newGame(setup = 'pawns', roles = null) {
   return game;
 }
 function restoreKings(game) {
-  let list = [];
-  for (let color = 0; color < 2; color++)
-    if (
-      (game.doubles[color] ||
-        (game.roles?.[color] === 'peter' && secretSquare(game, color) >= 0)) &&
-      !piecesOf(game, color, 'K').length
-    ) {
-      const peter = game.roles?.[color] === 'peter' ? secretSquare(game, color) : -1;
-      let q =
-        peter >= 0
-          ? peter
-          : pick(
-              piecesOf(game, color).filter((i) => game.board[i].id !== game.secrets?.[1 - color]),
-            );
-      if (peter >= 0) {
-        game.secrets[color] = null;
-        game.board[q].color = color;
-        record(game, 'Пётр I раскрылся на ' + squareName(q), 'event');
-      }
-      if (q === undefined) continue;
-      game.board[q].kind = 'K';
-      game.doubles[color] = false;
-      list.push(squareName(q));
-      record(game, side[color] + ': двойник на ' + squareName(q), 'event');
-    }
-  return list.length ? 'Это был двойник!' : '';
+  let saved = '';
+  for (const color of [0, 1]) {
+    if (!game.doubles[color] || king(game, color) !== undefined) continue;
+    const q = secretSquare(game, color);
+    if (q < 0) continue;
+    game.doubles[color] = false;
+    game.secrets[color] = null;
+    game.board[q].color = color;
+    game.board[q].kind = 'K';
+    if (game.roles[color] === 'trojan') delete game.trail;
+    saved = 'Это был двойник! Король на ' + squareName(q);
+    record(game, side[color] + ' · ' + saved, 'event');
+  }
+  return saved;
 }
 
 // После вызова и разоблачения мир замирает до решения соперника.
@@ -95,7 +83,7 @@ function answer(g, a) {
   } else {
     if (g.doubles[g.color]) {
       g.doubles[g.color] = false;
-      record(g, 'Отказ. Двойник покинул доску.', 'event');
+      record(g, 'Отказ. Двойник больше не спасёт короля.', 'event');
     } else {
       g.extra[caller]++;
       record(g, 'Отказ. Пушкин получает +1 жизнь в финале.', 'event');
@@ -149,6 +137,10 @@ function applyAction(game, a) {
   }
   if (ability === 'khan') {
     if (!offerings(game).includes(to)) throw new RangeError('Недоступная жертва');
+    // Класс меняется только при подтверждённой жертве, до проверки контрприёмов.
+    game.roles[color] = 'khan';
+    game.doubles[color] = false;
+    game.secrets[color] = null;
     const counter = intercept(game, ability);
     if (counter) return counter;
     beginKhan(game, to);

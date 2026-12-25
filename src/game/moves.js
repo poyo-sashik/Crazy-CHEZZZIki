@@ -1,4 +1,4 @@
-import { classActions } from './classes.js';
+import { classActions, cavalry } from './classes.js';
 import { escapes, flightActions, offerings } from './khan.js';
 import { all, col, row, at, dist, ring, piecesOf, free, put, promotePawns } from './board.js';
 import { areaOfEffect, targets, damageZone } from './abilities.js';
@@ -30,6 +30,8 @@ function moves(game, i) {
   if (game.bout || !p || p.color !== game.color || game.win !== null) return out;
   if (game.khan) return escapes(game, i);
   if (game.duel) return all.filter((j) => ring(j) >= game.edge && !board[j] && dist(i, j) <= 2);
+  if (p.kind === 'N' && cavalry(game.roles?.[p.color]))
+    return all.filter((j) => board[j]?.color !== p.color);
   let kind = game.rule === 'chicken' ? 'N' : p.kind,
     x = col(i),
     y = row(i);

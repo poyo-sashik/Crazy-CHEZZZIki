@@ -1,3 +1,4 @@
+import { bank } from './game/economy.js';
 import { labels } from './game/classes.js';
 import { settleBout } from './game/tyson.js';
 import { clearCrowd, gatherCrowd, startSparring } from './ui/sparring.js';
@@ -29,14 +30,14 @@ const ui = {
   drag: null,
   skippable: false,
 };
-const { config, entries, result, closePanel, showClass } = createDialogs({
+const { config, entries, result, closePanel, showMoves } = createDialogs({
   ui,
   clearDrag: () => clearDrag(),
   start,
   play,
   render: () => render(),
 });
-const render = createRenderer({ ui, myMove, config, entries, result, play, showClass });
+const render = createRenderer({ ui, myMove, config, entries, result, play, showMoves });
 const clearDrag = bindInput({ ui, myMove, select, render, closePanel });
 
 const uiIcon = (d) => svg('<path d="' + d + '"/>');
@@ -61,6 +62,7 @@ function start(roles) {
   closePanel();
   ui.game = newGame(ui.setup, roles);
   ui.game.vsBot = ui.vsBot;
+  ui.game.chosenBot = !!ui.botRole;
   fx.innerHTML = '';
   $('toast').hidden = true;
   render();
@@ -307,6 +309,7 @@ async function play(a) {
 }
 async function finishTurn(id) {
   if (ui.game.win !== null) {
+    bank.reward(ui.game);
     await delay(ui.game.khan ? 1250 : 480);
     if (id !== ui.session) return;
     ui.locked = false;
@@ -324,5 +327,5 @@ async function finishTurn(id) {
     if (id === ui.session) play(chooseAction(ui.game));
   }
 }
-start();
+start(['general', 'general']);
 config();

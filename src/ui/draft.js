@@ -1,13 +1,11 @@
-import { classes, labels, classActions, secretSquare } from '../game/classes.js';
-import { offerings } from '../game/khan.js';
-import { squareName, side } from '../game/board.js';
+import { bank, prices } from '../game/economy.js';
+import { arcade } from './arcade.js';
+import { classes, startingClasses as keys } from '../game/classes.js';
 import { pick } from '../game/random.js';
 import { pic, star, svg } from './art.js';
 import { $, sheet } from './dom.js';
 
-const keys = Object.keys(classes);
 const swatches = [
-  '#ffda50',
   '#bdaaff',
   '#9cccf2',
   '#ff9e86',
@@ -15,6 +13,7 @@ const swatches = [
   '#ffc18c',
   '#b3dc89',
   '#f0add5',
+  '#ffda50',
 ];
 const seals = {
   general: svg(
@@ -33,7 +32,7 @@ const seals = {
     '<path fill="#fffef5" d="M10 48L19 36L9 32L13 20L25 16L26 5L39 13Q53 19 50 48ZM12 48H54V54H12Z"/><path d="M22 24h3M35 32l10 10M45 32L35 42"/><circle cx="19" cy="56" r="4" fill="#ffda50"/><circle cx="46" cy="56" r="4" fill="#ffda50"/>',
   ),
 };
-const badge = (k) =>
+export const badge = (k) =>
   '<span class="badge" style="background:' +
   swatches[keys.indexOf(k)] +
   '">' +
@@ -45,10 +44,10 @@ export function reference() {
   return (
     '<p>Здесь «мат» означает взятие короля. Классовая победа завершает партию сразу, даже если у соперника остался двойник. Любой активный приём заменяет ход.</p>' +
     '<h2>Кто кого контрит</h2><p>Стрелка указывает на проигравшего. Срабатывает при использовании соответствующего приёма.</p>' +
-    '<div class="matrix">Троянский конь → Чингисхан, Восемь коней, «Конный рейд»<br>Чингисхан → Восемь коней<br>Восемь коней → Пётр I<br>Генералиссимус → Пушкин → Наполеон → Генералиссимус</div>' +
+    '<div class="matrix">Троянский конь → Дебют Чингисхана, Восемь коней, «Конный рейд»<br>Дебют Чингисхана → Восемь коней<br>Восемь коней → Пётр I<br>Генералиссимус → Пушкин → Наполеон → Генералиссимус</div>' +
     '<p><b>Дуэль Пушкина.</b> Вызов доступен один раз в любой обычный ход. Отказавшись, соперник сохраняет ход. Когда вызов бросили чёрные, после отказа сначала сработает событие.</p>' +
-    '<p><b>Как разоблачить шпиона.</b> Открой «Мой класс» и выбери свою подозрительную фигуру. Одна попытка за партию. Она погибнет в любом случае. Кони и крайние пешки — маски только на старте. Если передвинешь шпиона обычным ходом, хроника выдаст его прежнюю клетку. Вспомни, куда он перешёл.</p>' +
-    '<p>Тайная фигура Петра или Троянского коня сохраняет личность при смене цвета или вида. Если её уничтожит случайное событие, секрет перейдёт к другой фигуре того же войска, если есть кому его принять. Взятия, оружие и поражение на ринге смертельны. В погоне и финальной дуэли остаются только видимые короли.</p>' +
+    '<p><b>Как разоблачить шпиона.</b> В панели «Вместо хода» нажми «Разоблачить шпиона» и укажи свою подозрительную фигуру. Одна попытка за партию. Она погибнет в любом случае. Кони и крайние пешки — маски только на старте. Если передвинешь шпиона обычным ходом, хроника выдаст его прежнюю клетку. Вспомни, куда он перешёл.</p>' +
+    '<p>Только Пётр I и Троянский конь начинают с двойником ★. При его взятии тайная фигура становится королём. До раскрытия она сохраняет личность при смене цвета или вида. Если её уничтожит случайное событие, секрет перейдёт к другой фигуре того же войска, если есть кому его принять. Взятия, оружие и поражение на ринге смертельны. В погоне и финальной дуэли остаются только видимые короли.</p>' +
     '<p><b>Масочник.</b> Защити клетку, на которой враг возьмёт короля обычным ходом или катапультой. После подмены разрешено только ответное взятие без оружия. Взрыв может лишить тебя ответа. Гибель двух видимых королей за один ход или событие даёт ничью. Если волна накрыла обоих, Масочник забирает ничью. Две маски делят ничью, пока кто-то не раскроет подмену. Ничья в боксе партию не завершает.</p>' +
     keys
       .map(
@@ -68,7 +67,8 @@ export function draft({ ui, start, panel, rules, closePanel }) {
     setup = ui.setup,
     bot = ui.botRole || '',
     first = null,
-    current = 'khan';
+    current = 'random';
+  const resolveClass = () => (current === 'random' ? pick(keys.filter(bank.owns)) : current);
   const locked = () => !ui.started || first !== null;
   function handoff(text, next) {
     panel(
@@ -89,12 +89,15 @@ export function draft({ ui, start, panel, rules, closePanel }) {
         '<span class="wordmark">Crazy Che<em>zz</em><small>Безумные шахматы</small></span></div><div class="flex"><button id="book" class="btn">Справочник</button>' +
         (locked() ? '' : '<button id="close" aria-label="Закрыть">×</button>') +
         '</div></div>' +
+        '<button id="updateStatus" type="button" title="Проверить обновления"></button>' +
         (!second
-          ? '<div class="settings"><div class="choice"><button id="bot">С ботом</button><button id="local">Вдвоём</button></div><div class="choice"><button id="pawns">11 пешек</button><button id="classic">Все фигуры</button></div></div>'
+          ? '<div class="settings"><div class="choice"><button id="bot">С ботом</button><button id="local">Вдвоём</button></div><div class="choice"><button id="pawns">Шашковые шахматы</button><button id="classic">Классические шахматы</button></div></div>'
           : '') +
+        '<div class="purse"><strong id="balance"></strong><button class="btn" id="arcade">Игротека</button></div>' +
         '<h1 id="heading">' +
         (second ? 'Чёрные' : 'Белые') +
         ' · выбери класс</h1><div class="roster">' +
+        '<button data-class="random"><span class="badge random">?</span><strong>Случайный класс</strong><span>Узнаешь свой класс в партии.</span></button>' +
         keys
           .map(
             (k) =>
@@ -105,7 +108,7 @@ export function draft({ ui, start, panel, rules, closePanel }) {
               '<strong>' +
               classes[k].name +
               '</strong><span>' +
-              classes[k].short +
+              (bank.owns(k) ? classes[k].short : '● ' + prices[k] + ' · открыть класс') +
               '</span></button>',
           )
           .join('') +
@@ -116,8 +119,10 @@ export function draft({ ui, start, panel, rules, closePanel }) {
       locked(),
     );
     sheet.className = 'draft';
+    window.chezzUpdates?.attach();
     $('heading').tabIndex = -1;
     $('heading').focus({ preventScroll: true });
+    $('arcade').onclick = () => arcade(panel, show);
     $('book').onclick = () => rules(show);
     const sync = () => {
       if (!second)
@@ -125,15 +130,29 @@ export function draft({ ui, start, panel, rules, closePanel }) {
           $(id).classList.toggle('on', id === (vsBot ? 'bot' : 'local') || id === setup);
       $('opponent').hidden = !vsBot;
       $('secrecy').hidden = vsBot;
-      $('start').textContent = vsBot || second ? 'Начать партию →' : 'Скрыть выбор →';
+      $('balance').textContent =
+        '● ' + bank.coins + ' монет' + (bank.saved ? '' : ' · без сохранения');
+      const buying = current !== 'random' && !bank.owns(current);
+      $('start').disabled = buying && bank.coins < prices[current];
+      $('start').textContent = buying
+        ? $('start').disabled
+          ? 'Не хватает ' + (prices[current] - bank.coins)
+          : 'Купить за ' + prices[current]
+        : vsBot || second
+          ? 'Начать партию →'
+          : 'Скрыть выбор →';
       for (const el of sheet.querySelectorAll('[data-class]'))
         el.setAttribute('aria-pressed', String(el.dataset.class === current));
-      $('brief').innerHTML = info(current);
+      $('brief').innerHTML =
+        current === 'random'
+          ? 'Случайный выбор из открытых классов. Победа над случайным ботом +30, выбранным +10, вдвоём +10 на общий баланс. Нажми на закрытый класс, чтобы узнать его приём и цену.'
+          : info(current);
     };
     for (const el of sheet.querySelectorAll('[data-class]'))
       el.onclick = () => {
         current = el.dataset.class;
         sync();
+        $('start').scrollIntoView({ block: 'nearest' });
       };
     if (!second)
       for (const id of ['bot', 'local', 'classic', 'pawns'])
@@ -147,9 +166,16 @@ export function draft({ ui, start, panel, rules, closePanel }) {
       bot = e.target.value;
     };
     $('start').onclick = () => {
+      if (current !== 'random' && !bank.owns(current)) {
+        if (bank.buy(current)) {
+          show();
+          $('start').scrollIntoView({ block: 'nearest' });
+        }
+        return;
+      }
       if (!vsBot && !second) {
-        first = current;
-        current = 'khan';
+        first = resolveClass();
+        current = 'random';
         return handoff('Ход выбора у чёрных', show);
       }
       const launch = () => {
@@ -159,7 +185,7 @@ export function draft({ ui, start, panel, rules, closePanel }) {
         ui.started = true;
         ui.modalLocked = false;
         closePanel();
-        start(vsBot ? [current, bot || pick(keys)] : [first, current]);
+        start(vsBot ? [resolveClass(), bot || pick(keys)] : [first, resolveClass()]);
       };
       if (vsBot) launch();
       else handoff('Первыми ходят белые', launch);
@@ -167,52 +193,4 @@ export function draft({ ui, start, panel, rules, closePanel }) {
     sync();
   }
   show();
-}
-export function classMenu({ ui, panel, heading, closePanel, play, render }) {
-  const g = ui.game,
-    c = g.color,
-    k = g.roles[c],
-    secret = secretSquare(g, c);
-  const available = classActions(g),
-    action =
-      available.find((a) => a.ability !== 'inspect')?.ability ||
-      (offerings(g).length ? 'khan' : null);
-  panel(
-    heading(classes[k].name) +
-      '<p>' +
-      side[c] +
-      ' · Только для тебя</p><p>' +
-      info(k) +
-      '</p>' +
-      (secret < 0
-        ? ''
-        : '<div class="matrix">Настоящий король на ' + squareName(secret) + '</div>') +
-      (action
-        ? '<button id="perform" class="btn hot wide">' + labels[action] + '</button>'
-        : '<p class="muted">' +
-          (g.used[c]
-            ? 'Приём уже использован.'
-            : k === 'peter'
-              ? 'Действует автоматически.'
-              : 'Пока нет условий для приёма.') +
-          '</p>') +
-      (available.some((a) => a.ability === 'inspect')
-        ? '<button id="inspect" class="btn wide">Разоблачить шпиона</button><p>Убери одну свою фигуру. Если угадаешь, где Троянский конь, выиграешь. Попытка одна.</p>'
-        : '<p class="muted">Проверка недоступна.</p>'),
-  );
-  function aim(type) {
-    closePanel();
-    ui.offering = type === 'khan';
-    ui.inspect = type === 'inspect';
-    ui.usingPower = false;
-    ui.selected = -1;
-    render();
-  }
-  if (action)
-    $('perform').onclick = () => {
-      if (action === 'khan') return aim(action);
-      closePanel();
-      play({ ability: action });
-    };
-  if ($('inspect')) $('inspect').onclick = () => aim('inspect');
 }

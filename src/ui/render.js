@@ -1,5 +1,5 @@
-import { classActions } from '../game/classes.js';
-import { openingMove } from '../game/tyson.js';
+import { classActions, cavalry } from '../game/classes.js';
+import { renderActions } from './actions.js';
 import { renderOpening, renderHerd } from './khan.js';
 import { incoming, offerings, escapes } from '../game/khan.js';
 import { all, col, row, squareName, ring, names, side, piecesOf } from '../game/board.js';
@@ -10,7 +10,7 @@ import { canShoot } from '../game/duel.js';
 import { piece, pic } from './art.js';
 import { $, cells } from './dom.js';
 
-export function createRenderer({ ui, myMove, config, entries, result, play, showClass }) {
+export function createRenderer({ ui, myMove, config, entries, result, play, showMoves }) {
   function selected() {
     if (ui.inspect)
       return classActions(ui.game)
@@ -88,7 +88,8 @@ export function createRenderer({ ui, myMove, config, entries, result, play, show
   }
   function render() {
     if (ui.game.khan && myMove()) ui.selected = piecesOf(ui.game, ui.game.color, 'K')[0];
-    renderOpening(ui, myMove, render, showClass);
+    $('power').className = 'card';
+    renderOpening(ui, myMove, render, showMoves);
     renderBoard();
     if (ui.game.bout) {
       $('turn').innerHTML = '<div class="player">Всем к доске!</div>';
@@ -131,7 +132,7 @@ export function createRenderer({ ui, myMove, config, entries, result, play, show
                 : 'Встань на одну линию с врагом'
               : ui.game.rule
                 ? {
-                    chicken: 'Все ходят буквой Г!',
+                    chicken: 'Все ходят буквой Г. Конные перки действуют.',
                     warp: 'Прыгай на любое пустое поле!',
                     blast: 'Взятие взорвёт квадрат 3 × 3!',
                   }[ui.game.rule]
@@ -140,6 +141,20 @@ export function createRenderer({ ui, myMove, config, entries, result, play, show
                   : ui.legal.length
                     ? 'Выбери клетку для хода'
                     : 'У этой фигуры нет ходов';
+    if (
+      myMove() &&
+      !ui.usingPower &&
+      !ui.inspect &&
+      !ui.offering &&
+      !ui.game.khan &&
+      !ui.game.duel &&
+      !ui.game.reply &&
+      ui.game.board[ui.selected]?.kind === 'N' &&
+      cavalry(ui.game.roles[color])
+    )
+      hint =
+        'Конь · любая свободная клетка или враг' +
+        (ui.game.rule === 'blast' ? ' · взрыв 3×3!' : '');
     let title = ended
       ? 'Финал'
       : busy
@@ -189,7 +204,7 @@ export function createRenderer({ ui, myMove, config, entries, result, play, show
           $(ability).disabled = !myMove();
           $(ability).onclick = () => play({ ability });
         }
-      if (ui.inspect) $('cancel').onclick = () => $('khan').click();
+      if (ui.inspect) $('cancel').onclick = () => $('moveMenu').click();
       return journal();
     }
     if (ui.game.khan || ui.offering) {
@@ -236,6 +251,10 @@ export function createRenderer({ ui, myMove, config, entries, result, play, show
               (ui.game.duelFirst ? 'белых' : 'чёрных') +
               ' край сгорит. Кто останется там, потеряет жизнь!') +
         '</p>';
+    if (!ended && !ui.game.duel && !ui.usingPower) {
+      renderActions(ui, myMove, play, render);
+      return journal();
+    }
     let panel = $('power');
     panel.className = 'card' + (ui.usingPower ? ' active' : '');
     let data = ui.game.duel
@@ -297,12 +316,7 @@ export function createRenderer({ ui, myMove, config, entries, result, play, show
     journal();
   }
   function journal() {
-    const opening =
-      myMove() && !ui.inspect && !ui.offering && !ui.usingPower && openingMove(ui.game);
-    $('entries').innerHTML = opening
-      ? '<button id="tyson">🥊 Дебют Майка Тайсона · ' + squareName(opening.to) + ' ↗</button>'
-      : entries(4);
-    if (opening) $('tyson').onclick = () => play(opening);
+    $('entries').innerHTML = entries(4);
     let entriesBox = $('entries');
     for (let el of entriesBox.children)
       if (el.getBoundingClientRect().bottom > $('journal').getBoundingClientRect().bottom + 1)

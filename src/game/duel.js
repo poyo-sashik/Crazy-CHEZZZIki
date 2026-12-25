@@ -13,10 +13,12 @@ function startDuel(game) {
   game.hp = [2 + (whiteScore > blackScore), 2 + (blackScore > whiteScore)];
   if (game.extra) for (const c of [0, 1]) game.hp[c] += game.extra[c];
   for (const c of [0, 1])
-    if (game.roles?.[c] === 'peter' && game.secrets[c] !== null) {
+    if (game.roles?.[c] === 'peter' && game.doubles[c] && game.secrets[c] !== null) {
       game.hp[c]++;
       record(game, side[c] + ' · Пётр I сохранил тайну и получил +1 жизнь.', 'event');
     }
+  game.doubles = [false, false];
+  if (game.secrets) game.secrets = [null, null];
   game.edge = 0;
   game.round = 1;
   game.color = game.duelFirst = 0;

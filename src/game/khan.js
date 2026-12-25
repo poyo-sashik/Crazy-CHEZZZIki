@@ -23,7 +23,7 @@ function arrivalTimes(origin) {
 }
 
 function offerings(game) {
-  if (game.reply || game.challenge !== undefined || game.roles?.[game.color] !== 'khan') return [];
+  if (game.reply || game.challenge !== undefined || !game.roles) return [];
   if (game.bout || game.duel || game.khan || game.round > 3 || game.win !== null) return [];
   return piecesOf(game, game.color).filter((i) => game.board[i].kind !== 'K');
 }

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, applyAction, endRound } from '../src/game/match.js';
-import { classes, secretSquare, king, suspects } from '../src/game/classes.js';
-import { actions } from '../src/game/moves.js';
+import { classes, startingClasses, secretSquare, king, suspects } from '../src/game/classes.js';
+import { actions, moves } from '../src/game/moves.js';
 import { piecesOf, put } from '../src/game/board.js';
 import { chooseAction } from '../src/game/bot.js';
 import { openingMove, settleBout } from '../src/game/tyson.js';
@@ -22,20 +22,29 @@ function empty(a, b) {
   put(g, 4, 1, 'K');
   return g;
 }
-test('Выбор класса закрывает чужие дебюты. Тайсон доступен всем', () => {
-  assert.equal(keys.length, 8);
+test('Оба дебюта доступны любому стартовому классу. До жертвы класс не меняется', () => {
+  assert.equal(startingClasses.length, 8);
+  assert.ok(startingClasses.includes('khan'));
   for (const setup of ['classic', 'pawns'])
-    for (const k of keys) {
+    for (const k of startingClasses) {
       const g = newGame(setup, [k, k]);
-      assert.equal(
-        actions(g).some((a) => a.ability === 'khan'),
-        k === 'khan',
-      );
-      if (k !== 'khan')
+      for (const color of [0, 1]) {
+        const temp = structuredClone(g);
+        temp.color = color;
+        const sacrifice = actions(temp).find((a) => a.ability === 'khan');
+        assert.ok(sacrifice);
+        assert.equal(temp.roles[color], k);
         assert.throws(
-          () => applyAction(g, { ability: 'khan', to: setup === 'classic' ? 48 : 40 }),
+          () => applyAction(temp, { ability: 'khan', to: king(temp, color) }),
           RangeError,
         );
+        assert.equal(temp.roles[color], k);
+        applyAction(temp, sacrifice);
+        assert.equal(temp.roles[color], 'khan');
+        if (k === 'trojan') assert.equal(temp.win, 1 - color);
+        else if (k === 'eight') assert.equal(temp.win, color);
+        else assert.equal(temp.khan.caller, color);
+      }
       applyAction(g, openingMove(g));
       applyAction(g, chooseAction(g));
       assert.ok(g.bout);
@@ -105,6 +114,7 @@ test('Приём Пушкина замораживает доску, отказ 
     use(g, 'decline');
     assert.equal(g.color, 1 - c);
     assert.equal(g.doubles[1 - c], false);
+    assert.equal(g.extra[c], 1);
     g.color = c;
     assert.ok(!actions(g).some((a) => a.ability === 'pushkin'));
     use(copy, 'accept');
@@ -243,10 +253,15 @@ test('Пётр получает жизнь за тайну, а большой п
   const g = game('peter', 'general');
   startDuel(g);
   assert.deepEqual(g.hp, [3, 2]);
-  const x = game('napoleon', 'pushkin');
+  const x = game('napoleon', 'peter');
+  assert.equal(x.doubles[1], true);
   put(x, 26, 0, 'N');
   use(x, 'napoleon');
   assert.equal(x.doubles[1], false);
+  x.event = { type: 'ufo', squares: [king(x, 1)] };
+  endRound(x);
+  assert.equal(x.duel, true);
+  assert.equal(x.hp[1], 2);
   assert.equal(x.win, null);
 });
 test('В дуэли по вызову чёрных раунд кончается после хода белых', () => {
@@ -259,4 +274,84 @@ test('В дуэли по вызову чёрных раунд кончается
   applyAction(g, { from: 60, to: 52 });
   assert.equal(g.round, 2);
   assert.equal(g.color, 1);
+});
+test('Конные классы прыгают через строй обоими цветами. Погоня оставляет только шаги короля', () => {
+  for (const k of ['khan', 'trojan', 'eight'])
+    for (const c of [0, 1]) {
+      const g = newGame('classic', c ? ['general', k] : [k, 'general']);
+      g.color = c;
+      const i = piecesOf(g, c, 'N')[0];
+      assert.deepEqual(
+        moves(g, i),
+        g.board.flatMap((p, j) => (p?.color !== c ? [j] : [])),
+      );
+      assert.equal(moves(g, i).length, 48);
+      assert.ok(actions(g).some((a) => a.from === i && a.to === king(g, 1 - c)));
+      g.color = 1 - c;
+      assert.equal(moves(g, piecesOf(g, 1 - c, 'N')[0]).length, 2);
+      g.color = c;
+      applyAction(
+        g,
+        actions(g).find((a) => a.ability === 'khan' && a.to !== i),
+      );
+      assert.deepEqual(moves(g, piecesOf(g, 1 - c, 'N')[0]), []);
+    }
+});
+test('Двойники только у Петра и Троянского коня во всех сочетаниях классов', () => {
+  for (const setup of ['classic', 'pawns'])
+    for (const a of keys)
+      for (const b of keys) {
+        const g = newGame(setup, [a, b]);
+        assert.deepEqual(
+          g.doubles,
+          [a, b].map((k) => k === 'peter' || k === 'trojan'),
+        );
+      }
+});
+test('Взятие двойника раскрывает именно тайную фигуру и спасает лишь раз', () => {
+  for (const setup of ['classic', 'pawns'])
+    for (const role of ['peter', 'trojan', 'khan', 'general', 'pushkin', 'napoleon', 'eight'])
+      for (const c of [0, 1]) {
+        const g = newGame(setup, c ? ['general', role] : [role, 'general']);
+        const q = secretSquare(g, c),
+          id = g.secrets[c];
+        g.color = 1 - c;
+        g.items[g.color] = 'rock';
+        const from = piecesOf(g, g.color).find((i) => g.board[i].kind !== 'K' && i !== q);
+        applyAction(g, { ability: 'rock', from, to: king(g, c) });
+        assert.deepEqual(g.doubles, [false, false]);
+        if (q < 0) {
+          assert.equal(g.duel, true);
+          continue;
+        }
+        assert.equal(g.duel, false);
+        assert.equal(king(g, c), q);
+        assert.equal(g.board[q].id, id);
+        assert.equal(g.secrets[c], null);
+        assert.match(g.saved, /двойник/);
+        if (role === 'trojan') {
+          const x = structuredClone(g);
+          x.color = 1 - c;
+          x.cooldown[x.color] = 0;
+          x.items[x.color] = 'horse';
+          applyAction(x, { ability: 'horse', to: 30 });
+          assert.equal(x.win, null);
+        }
+        g.event = { type: 'ufo', squares: [q] };
+        endRound(g);
+        assert.equal(g.duel, true);
+      }
+});
+test('При отказе Пушкину теряется защита и нельзя повторно спастись тайной фигурой', () => {
+  for (const k of ['trojan', 'peter']) {
+    const g = game('pushkin', k);
+    use(g, 'pushkin');
+    use(g, 'decline');
+    assert.deepEqual(g.extra, [0, 0]);
+    assert.equal(g.doubles[1], false);
+    g.event = { type: 'ufo', squares: [4] };
+    endRound(g);
+    assert.equal(g.duel, true);
+    assert.equal(g.hp[1], 2);
+  }
 });

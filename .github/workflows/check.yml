@@ -24,3 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CrazyChezz-macOS
+          path: dist/CrazyChezz-macOS.zip
+          if-no-files-found: error

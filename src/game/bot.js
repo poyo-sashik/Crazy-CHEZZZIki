@@ -50,12 +50,13 @@ function chooseAction(game) {
       if (to !== undefined) return { ability: 'inspect', to };
     }
     if (power && (role !== 'pushkin' || game.round >= 2)) return power;
+    // Дебют общий. Бот редко рискует сменить класс и только при выгодной волне.
     const origins = offerings(game);
-    if (origins.length && (game.round >= 2 || Math.random() < 0.3)) {
+    if (origins.length && Math.random() < 0.1) {
       const best = origins
         .map((to) => ({ to, score: herdScore(game, to) }))
         .sort((a, b) => b.score - a.score)[0];
-      if (best.score >= 0 || game.round === 3) return { ability: 'khan', to: best.to };
+      if (best.score > 0) return { ability: 'khan', to: best.to };
     }
   }
   let color = game.color,
@@ -98,7 +99,8 @@ function chooseAction(game) {
         score -= 500;
       if (role === 'napoleon' && x.board[a.to]?.color === color && (color ? a.to >= 32 : a.to < 32))
         score += 16;
-      if (role === 'trojan' && secretSquare(x, color) < 0) score -= 500;
+      if (role === 'trojan' && secretSquare(game, color) >= 0 && secretSquare(x, color) < 0)
+        score -= 500;
       if (role === 'mask' && a.from === king(game, color) && !a.ability) {
         const z = king(x, 1 - color);
         if (z !== undefined) score += 16 - 2 * dist(a.to, z);
